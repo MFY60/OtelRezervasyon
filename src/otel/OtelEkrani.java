@@ -30,6 +30,7 @@ public class OtelEkrani {
 	private JComboBox<String> ayKutusu;
 	private JComboBox<String> yilKutusu;
 	private JComboBox<String> geceKutusu;
+	private JComboBox<String> rezervasyonKutusu;
 	private JButton rezervasyonButonu;
 	private JButton iptalButonu;
 	private JTextArea odaAlani;
@@ -51,22 +52,22 @@ public class OtelEkrani {
 		pencere.setLayout(null); // Bileşenlerin yerini setBounds ile biz veriyoruz
 		pencere.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-		etiketEkle("Ad Soyad:", 20, 20);
+		etiketEkle("Ad Soyad:", 20, 20, 100);
 		adSoyadKutusu = new JTextField();
 		adSoyadKutusu.setBounds(120, 20, 230, 30);
 		pencere.add(adSoyadKutusu);
 
-		etiketEkle("Telefon:", 20, 60);
+		etiketEkle("Telefon:", 20, 60, 100);
 		telefonKutusu = new JTextField();
 		telefonKutusu.setBounds(120, 60, 230, 30);
 		pencere.add(telefonKutusu);
 
-		etiketEkle("Oda:", 20, 100);
+		etiketEkle("Oda:", 20, 100, 100);
 		odaKutusu = new JComboBox<String>();
 		odaKutusu.setBounds(120, 100, 230, 30);
 		pencere.add(odaKutusu);
 
-		etiketEkle("Giriş Tarihi:", 20, 140);
+		etiketEkle("Giriş Tarihi:", 20, 140, 100);
 		gunKutusu = new JComboBox<String>();
 		gunKutusu.setBounds(120, 140, 70, 30);
 		pencere.add(gunKutusu);
@@ -77,7 +78,7 @@ public class OtelEkrani {
 		yilKutusu.setBounds(260, 140, 90, 30);
 		pencere.add(yilKutusu);
 
-		etiketEkle("Gece Sayısı:", 20, 180);
+		etiketEkle("Gece Sayısı:", 20, 180, 100);
 		geceKutusu = new JComboBox<String>();
 		geceKutusu.setBounds(120, 180, 70, 30);
 		pencere.add(geceKutusu);
@@ -86,18 +87,23 @@ public class OtelEkrani {
 		rezervasyonButonu.setBounds(120, 230, 230, 35);
 		pencere.add(rezervasyonButonu);
 
+		etiketEkle("Rezervasyon:", 20, 305, 100);
+		rezervasyonKutusu = new JComboBox<String>();
+		rezervasyonKutusu.setBounds(120, 305, 230, 30);
+		pencere.add(rezervasyonKutusu);
+
 		iptalButonu = new JButton("Rezervasyon İptal Et");
-		iptalButonu.setBounds(120, 275, 230, 35);
+		iptalButonu.setBounds(120, 345, 230, 35);
 		pencere.add(iptalButonu);
 
-		etiketEkle("Odalar:", 380, 20);
+		etiketEkle("Odalar (seçilen tarihteki durumu):", 380, 20, 300);
 		odaAlani = new JTextArea();
 		odaAlani.setEditable(false);
 		JScrollPane odaKaydirma = new JScrollPane(odaAlani);
 		odaKaydirma.setBounds(380, 50, 650, 140);
 		pencere.add(odaKaydirma);
 
-		etiketEkle("Rezervasyonlar:", 380, 210);
+		etiketEkle("Rezervasyonlar:", 380, 210, 300);
 		rezervasyonAlani = new JTextArea();
 		rezervasyonAlani.setEditable(false);
 		JScrollPane rezervasyonKaydirma = new JScrollPane(rezervasyonAlani);
@@ -106,9 +112,9 @@ public class OtelEkrani {
 	}
 
 	// Verilen konuma bir yazı (etiket) ekler
-	private void etiketEkle(String yazi, int x, int y) {
+	private void etiketEkle(String yazi, int x, int y, int genislik) {
 		JLabel etiket = new JLabel(yazi);
-		etiket.setBounds(x, y, 100, 30);
+		etiket.setBounds(x, y, genislik, 30);
 		pencere.add(etiket);
 	}
 
@@ -144,6 +150,33 @@ public class OtelEkrani {
 				rezervasyonIptalEt();
 			}
 		});
+
+		// Tarih veya gece sayısı değişince odaların durumu yeniden yazılır
+		ActionListener tarihDinleyici = new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				odaListesiniYenile();
+			}
+		};
+		gunKutusu.addActionListener(tarihDinleyici);
+		ayKutusu.addActionListener(tarihDinleyici);
+		yilKutusu.addActionListener(tarihDinleyici);
+		geceKutusu.addActionListener(tarihDinleyici);
+	}
+
+	// Seçilen ayda seçilen gün varsa true döndürür (örneğin 31 Şubat için false)
+	private boolean tarihGecerliMi() {
+		int gun = gunKutusu.getSelectedIndex() + 1;
+		return gun <= AY_GUNLERI[ayKutusu.getSelectedIndex()];
+	}
+
+	// Seçilen tarihin 1.1.2026'dan başlayarak kaçıncı gün olduğunu hesaplar.
+	// Tarihleri karşılaştırmak için kullanılır, örneğin 1.1.2027 için 366 döndürür.
+	private int girisGunuHesapla() {
+		int toplam = yilKutusu.getSelectedIndex() * 365;
+		for (int i = 0; i < ayKutusu.getSelectedIndex(); i++) {
+			toplam += AY_GUNLERI[i];
+		}
+		return toplam + gunKutusu.getSelectedIndex() + 1;
 	}
 
 	// "Rezervasyon Yap" butonuna basılınca çalışır
@@ -160,40 +193,57 @@ public class OtelEkrani {
 
 		if (adSoyad.isEmpty() || telefon.isEmpty()) {
 			mesajGoster("Ad soyad ve telefon boş bırakılamaz.");
-		} else if (gun > AY_GUNLERI[ay - 1]) {
+		} else if (!tarihGecerliMi()) {
 			mesajGoster("Seçtiğiniz ayda " + gun + ". gün yoktur.");
 		} else {
 			Musteri musteri = new Musteri(adSoyad, telefon);
 			String girisTarihi = gun + "." + ay + "." + yil;
-			boolean yapildi = otel.rezervasyonYap(odaSirasi, musteri, girisTarihi, geceSayisi);
+			boolean yapildi = otel.rezervasyonYap(odaSirasi, musteri, girisTarihi, girisGunuHesapla(),
+					geceSayisi);
 
 			if (yapildi) {
 				listeleriYenile();
 				adSoyadKutusu.setText("");
 				telefonKutusu.setText("");
-				mesajGoster("Rezervasyon yapıldı.\nToplam ücret: "
-						+ otel.getRezervasyon(odaSirasi).getToplamUcret() + " TL");
+				// Yeni rezervasyon dizinin son sırasındadır
+				Rezervasyon yeni = otel.getRezervasyon(otel.getRezervasyonSayisi() - 1);
+				mesajGoster("Rezervasyon yapıldı.\nToplam ücret: " + yeni.getToplamUcret() + " TL");
 			} else {
-				mesajGoster("Bu oda dolu. Lütfen başka bir oda seçiniz.");
+				mesajGoster("Bu oda seçilen tarihlerde dolu.\nLütfen başka bir oda veya tarih seçiniz.");
 			}
 		}
 	}
 
-	// "Rezervasyon İptal Et" butonuna basılınca çalışır, seçili odanın rezervasyonunu siler
+	// "Rezervasyon İptal Et" butonuna basılınca çalışır, kutuda seçili olan rezervasyonu siler
 	private void rezervasyonIptalEt() {
-		boolean iptalEdildi = otel.rezervasyonIptalEt(odaKutusu.getSelectedIndex());
+		boolean iptalEdildi = otel.rezervasyonIptalEt(rezervasyonKutusu.getSelectedIndex());
 		if (iptalEdildi) {
 			listeleriYenile();
-			mesajGoster("Rezervasyon iptal edildi, oda boşaldı.");
+			mesajGoster("Rezervasyon iptal edildi.");
 		} else {
-			mesajGoster("Seçili odada rezervasyon yok.");
+			mesajGoster("İptal edilecek rezervasyon yok.");
 		}
 	}
 
-	// Sağ taraftaki iki listeyi günceller
+	// Listeleri ve iptal için kullanılan rezervasyon kutusunu günceller
 	private void listeleriYenile() {
-		odaAlani.setText(otel.getOdaListesi());
+		odaListesiniYenile();
 		rezervasyonAlani.setText(otel.getRezervasyonListesi());
+
+		rezervasyonKutusu.removeAllItems();
+		for (int i = 0; i < otel.getRezervasyonSayisi(); i++) {
+			rezervasyonKutusu.addItem(otel.getRezervasyon(i).getKisaBilgi());
+		}
+	}
+
+	// Odaların seçilen tarihteki durumunu yazar
+	private void odaListesiniYenile() {
+		if (tarihGecerliMi()) {
+			int geceSayisi = geceKutusu.getSelectedIndex() + 1;
+			odaAlani.setText(otel.getOdaListesi(girisGunuHesapla(), geceSayisi));
+		} else {
+			odaAlani.setText("Seçilen tarih geçerli değil.");
+		}
 	}
 
 	// Ekranda küçük bir mesaj penceresi açar

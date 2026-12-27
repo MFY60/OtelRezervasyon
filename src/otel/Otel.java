@@ -3,12 +3,16 @@ package otel;
 // Odaları ve rezervasyonları yöneten sınıf
 public class Otel {
 
+	// 2026 ve 2027 yıllarındaki toplam gün sayısı
+	private static final int GUN_SAYISI = 730;
+
 	private String ad;
 	private Oda[] odalar;
 
-	// odalar[0] odasının rezervasyonu rezervasyonlar[0] içinde tutulur.
-	// Oda boşsa dizinin o elemanı null olur.
+	// Rezervasyonlar dizide baştan itibaren sırayla tutulur.
+	// Dizinin kaç elemanının dolu olduğunu rezervasyonSayisi gösterir.
 	private Rezervasyon[] rezervasyonlar;
+	private int rezervasyonSayisi;
 
 	public Otel(String ad) {
 		this.ad = ad;
@@ -21,7 +25,9 @@ public class Otel {
 		odalar[4] = new Oda(301, "Aile Odası", 2000);
 		odalar[5] = new Oda(302, "Aile Odası", 2000);
 
-		rezervasyonlar = new Rezervasyon[odalar.length];
+		// Bir odaya aynı gün en fazla bir giriş yapılabildiği için bu dizi dolmaz
+		rezervasyonlar = new Rezervasyon[odalar.length * GUN_SAYISI];
+		rezervasyonSayisi = 0;
 	}
 
 	public String getAd() {
@@ -32,51 +38,74 @@ public class Otel {
 		return odalar;
 	}
 
-	public Rezervasyon getRezervasyon(int odaSirasi) {
-		return rezervasyonlar[odaSirasi];
+	public int getRezervasyonSayisi() {
+		return rezervasyonSayisi;
 	}
 
-	// Oda boşsa rezervasyon yapar ve true döndürür, doluysa false döndürür
-	public boolean rezervasyonYap(int odaSirasi, Musteri musteri, String girisTarihi, int geceSayisi) {
-		Oda oda = odalar[odaSirasi];
-		if (oda.isDolu()) {
-			return false;
+	public Rezervasyon getRezervasyon(int sira) {
+		return rezervasyonlar[sira];
+	}
+
+	// Oda verilen tarihlerde boşsa true döndürür
+	public boolean odaBosMu(int odaSirasi, int girisGunu, int geceSayisi) {
+		int odaNo = odalar[odaSirasi].getOdaNo();
+		for (int i = 0; i < rezervasyonSayisi; i++) {
+			if (rezervasyonlar[i].getOda().getOdaNo() == odaNo
+					&& rezervasyonlar[i].cakisiyorMu(girisGunu, geceSayisi)) {
+				return false;
+			}
 		}
-		rezervasyonlar[odaSirasi] = new Rezervasyon(musteri, oda, girisTarihi, geceSayisi);
-		oda.setDolu(true);
 		return true;
 	}
 
-	// Oda doluysa rezervasyonu siler ve true döndürür, boşsa false döndürür
-	public boolean rezervasyonIptalEt(int odaSirasi) {
-		Oda oda = odalar[odaSirasi];
-		if (!oda.isDolu()) {
+	// Oda o tarihlerde boşsa rezervasyon yapar ve true döndürür, doluysa false döndürür
+	public boolean rezervasyonYap(int odaSirasi, Musteri musteri, String girisTarihi, int girisGunu, int geceSayisi) {
+		if (!odaBosMu(odaSirasi, girisGunu, geceSayisi)) {
 			return false;
 		}
-		rezervasyonlar[odaSirasi] = null;
-		oda.setDolu(false);
+		rezervasyonlar[rezervasyonSayisi] = new Rezervasyon(musteri, odalar[odaSirasi], girisTarihi, girisGunu,
+				geceSayisi);
+		rezervasyonSayisi++;
 		return true;
 	}
 
-	// Bütün odaları alt alta yazı olarak döndürür
-	public String getOdaListesi() {
+	// Sırası verilen rezervasyonu siler, öyle bir rezervasyon yoksa false döndürür
+	public boolean rezervasyonIptalEt(int sira) {
+		if (sira < 0 || sira >= rezervasyonSayisi) {
+			return false;
+		}
+		// Silinen rezervasyondan sonrakileri birer sıra öne kaydırıyoruz
+		for (int i = sira; i < rezervasyonSayisi - 1; i++) {
+			rezervasyonlar[i] = rezervasyonlar[i + 1];
+		}
+		rezervasyonSayisi--;
+		rezervasyonlar[rezervasyonSayisi] = null;
+		return true;
+	}
+
+	// Bütün odaları, verilen tarihlerdeki durumlarıyla alt alta yazı olarak döndürür
+	public String getOdaListesi(int girisGunu, int geceSayisi) {
 		String liste = "";
 		for (int i = 0; i < odalar.length; i++) {
-			liste += odalar[i].getBilgi() + "\n";
+			String durum;
+			if (odaBosMu(i, girisGunu, geceSayisi)) {
+				durum = "BOŞ";
+			} else {
+				durum = "DOLU";
+			}
+			liste += odalar[i].getBilgi() + " - " + durum + "\n";
 		}
 		return liste;
 	}
 
 	// Yapılmış rezervasyonları alt alta yazı olarak döndürür
 	public String getRezervasyonListesi() {
-		String liste = "";
-		for (int i = 0; i < rezervasyonlar.length; i++) {
-			if (rezervasyonlar[i] != null) {
-				liste += rezervasyonlar[i].getBilgi() + "\n";
-			}
+		if (rezervasyonSayisi == 0) {
+			return "Henüz rezervasyon yok.";
 		}
-		if (liste.isEmpty()) {
-			liste = "Henüz rezervasyon yok.";
+		String liste = "";
+		for (int i = 0; i < rezervasyonSayisi; i++) {
+			liste += rezervasyonlar[i].getBilgi() + "\n";
 		}
 		return liste;
 	}
